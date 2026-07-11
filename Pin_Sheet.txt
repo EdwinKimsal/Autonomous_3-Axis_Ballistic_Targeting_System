@@ -1,0 +1,14 @@
+0  ->
+1  ->
+2  -> Hall Sensor
+3  -> Hall Sensor
+4  -> 
+5  -> Servo
+6  -> Servo
+7  -> Servo
+8  -> 
+9  -> DC Motor (into XY MOS)
+10 -> DC Motor (into XY MOS)
+11 ->
+12 ->
+13 ->
