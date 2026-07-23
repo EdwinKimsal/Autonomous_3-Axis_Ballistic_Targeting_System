@@ -1,1 +1,1 @@
-# Autonomous_3-Axis_Ballistic_Embeded_System
+# Autonomous 3-Axis Ballistic Targeting System
