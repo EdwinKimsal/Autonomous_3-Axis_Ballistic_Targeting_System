@@ -1,10 +1,10 @@
-void set_rpm(float needed_rpm){
+void set_rpm(float needed_rpm, bool is_overclk, float avg_step_change, int measurement_count){
   float curr_rpm_diff_left;
   float curr_rpm_diff_right;
 
   // Calculate the initial step
-  float curr_step_left = init_step(needed_rpm);
-  float curr_step_right = init_step(needed_rpm);
+  int curr_step_left = init_step(needed_rpm, is_overclk, measurement_count);
+  int curr_step_right = init_step(needed_rpm, is_overclk, measurement_count);
 
   while (true) {
     // Set new step
@@ -19,38 +19,32 @@ void set_rpm(float needed_rpm){
     curr_rpm_diff_right = curr_rpm.right - needed_rpm;
 
     // Correct speed
-    if (curr_rpm_diff_left >= 0 && curr_rpm_diff_left <= RPM_DIFF && curr_rpm_diff_right >= 0 && curr_rpm_diff_right <= RPM_DIFF) {
-      break;
-    }
-
-    // Current step is over max step
-    if (curr_step_left >= (TOTAL_STEPS-1) || curr_step_right >= (TOTAL_STEPS-1)) { // Current step is over max step
+    if (fabs(curr_rpm_diff_left) <= RPM_DIFF && fabs(curr_rpm_diff_right) <= RPM_DIFF) {
       break;
     }
 
     // Left
-    if (fabs(curr_rpm_diff_left) < RPM_DIFF) {
+    if (fabs(curr_rpm_diff_left) > RPM_DIFF) {
       if (curr_rpm_diff_left < 0) {
-        curr_step_left = curr_step_left + 1;
+        curr_step_left = curr_step_left + max(1, (int)floor(fabs(curr_rpm_diff_left) / avg_step_change));
       } else {
-        curr_step_left = curr_step_left - 1;
+        curr_step_left = curr_step_left - max(1, (int)floor(fabs(curr_rpm_diff_left) / avg_step_change));
       }
     }
 
     // Right
-    if (fabs(curr_rpm_diff_right) < RPM_DIFF) {
+    if (fabs(curr_rpm_diff_right) > RPM_DIFF) {
       if (curr_rpm_diff_right < 0) {
-        curr_step_right = curr_step_right + 1;
+        curr_step_right = curr_step_right + max(1, (int)floor(fabs(curr_rpm_diff_right) / avg_step_change));
       } else {
-        curr_step_right = curr_step_right - 1;
+        curr_step_right = curr_step_right - max(1, (int)floor(fabs(curr_rpm_diff_right) / avg_step_change));
       }
     }
 
-    // Show step and RPM Diff
-    Serial.print("Left: "); Serial.print(curr_step_left); Serial.print(", "); Serial.println(curr_rpm_diff_left);
-    Serial.print("Right: "); Serial.print(curr_step_right); Serial.print(", "); Serial.println(curr_rpm_diff_right);
+    // Constrain steps
+    curr_step_left = constrain(curr_step_left, 0, TOTAL_STEPS - 1);
+    curr_step_right = constrain(curr_step_right, 0, TOTAL_STEPS - 1);
   }
-  Serial.println();
 }
 
 

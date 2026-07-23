@@ -1,6 +1,15 @@
 #include <Servo.h>
 
 // Global structs and variables
+// Custom Parameters
+const float X_DIST = 5.1816; // meters; Distance from center of target to base edge of system
+const float Y_DIST = 0.1143; // meters; Distance from center of target to base edge of system
+const float Z_DIST = 0.0; // meters; Distance from center of target to base edge of system
+const float THETA = 20; // degrees; Desired tilt angle
+
+const float MIN_THETA = 0; // degrees; Min tilt angle
+const float MAX_THETA = 0; // degrees; Max tilt angle
+
 // Pins
 const int HALL_PIN_LEFT = 2;
 const int HALL_PIN_RIGHT = 3;
@@ -19,13 +28,13 @@ struct Pos {
   float delta_z;
   float delta_xz;
 };
-Pos pos = {3.0, 0.15};
+Pos pos = {X_DIST, Y_DIST};
 
 struct Angles {
   float theta;
   float phi;
 };
-Angles angles =  {10};
+Angles angles =  {THETA};
 
 struct Curr_RPM {
   float left;
@@ -33,11 +42,11 @@ struct Curr_RPM {
 };
 Curr_RPM curr_rpm;
 
-// struct ThetaExtrema {
-//   float max_theta;
-//   float min_theta;
-// };
-// ThetaExtrema theta_extrema;
+struct ThetaExtrema {
+  float min_theta;
+  float max_theta;
+};
+ThetaExtrema theta_extrema = {MIN_THETA, MAX_THETA};
 
 // Ints
 const int TOTAL_STEPS = 256;  // Define 0-255 steps per revolution
@@ -46,27 +55,40 @@ const int NUM_MAGNETS_PER_WHEEL = 2;
 const int SYSTEM_MIN_THETA = 15; // Cannot be greater than 45 deg
 const int SYSTEM_MAX_THETA = 75; // Cannot be less than 45 deg
 const int MAX_ITER = 1000;
-const int RPM_DIFF = 100;
+const int RPM_DIFF = 150;
 const int STABLE_RPM_DIFF = 20;
-const float TIME_DIFF_HALL = 200; // Miliseconds for Hall Sensor readings
+const float TIME_DIFF_HALL = 150; // Miliseconds for Hall Sensor readings
+
 
 // Floats
 const float MASS = 0.0027; // Kilograms
 const float BALL_RADIUS = 0.02; // Meters
-const float AIR_DENSITY = 1.225; // kg/m^3
-const float DRAG_COEF = 0.50;
-const float GRAVITY = 9.81; // m/s^2
+const float AIR_DENSITY = 1.1762; // kg/m^3
+const float DRAG_COEF = 0.49;
+const float GRAVITY = 9.8054; // m/s^2
+const float VERTICAL_TILT_GEAR_RATIO = 2.1875;
+const float MS_PER_DEGREE = 20; // Difference in physical degree tilt
 const float TIME_DIFF = 0.005; // Difference in points for main calls
 const float TIME_DIFF_ANGLE = 0.100; // Difference in points for angle calls
 const float DELTA_GOAL = 0.01;
 const float DIFF_FACTOR = 0.75;
 const float SUPP_VOLT = 9.6;
 const float MAX_VOLT = 24.0;
-const float FLYWHEEL_R = 0.035;
+const float FLYWHEEL_R = 0.036;
+const float AVERAGE_STEP_CHANGE = 10.0;
+const float HORI_DIFF_SHOT_DIST = 0.0;
+const float VERT_DIFF_SHOT_DIST = 0.0;
+const float VERT_GEAR_SHOT_DIST = 0.0;
 
 // Calculations for global variables
 const float AREA = PI * BALL_RADIUS*BALL_RADIUS;
 const float DRAG_FACTOR = (0.5 * AIR_DENSITY * DRAG_COEF * AREA) / MASS;
+
+// Servos
+Servo LAUNCH_SERVO;
+Servo THETA_SERVO;
+Servo PHI_SERVO;
+
 
 // Setup
 void setup () {
@@ -84,45 +106,59 @@ void setup () {
   pinMode(DC_CONTROL_PIN_LEFT, OUTPUT);
   pinMode(DC_CONTROL_PIN_RIGHT, OUTPUT);
 
-  // Calculate and set pos.xz
+  // Attach servos
+  PHI_SERVO.attach(PHI_SERVO_PIN);
+  THETA_SERVO.attach(THETA_SERVO_PIN);
+  LAUNCH_SERVO.attach(LAUNCH_SERVO_PIN);
+
+  // Calculate, set, and show correct positions
+  set_correct_position();
   calc_pos_xz();
+
   Serial.print("Pos X: "); Serial.println(pos.delta_x);
   Serial.print("Pos Y: "); Serial.println(pos.delta_y);
   Serial.print("Pos Z: "); Serial.println(pos.delta_z);
   Serial.print("Pos XZ: "); Serial.println(pos.delta_xz);
   Serial.println();
 
-  // Set angles
+  // Set and show angles
   if (pos.delta_x == 0) {
     angles.phi = 90;
   } else {
     angles.phi = atan(pos.delta_z / pos.delta_x);
   }
+
   Serial.print("Theta: "); Serial.println(angles.theta);
   Serial.print("Phi: "); Serial.println(angles.phi);
   Serial.println();
 
-  // Calculate and set max tangental velocity
+  // Calculate, set, and show max tangental velocity
   float max_tan_vel = calc_max_tan_vel();
   Serial.print("Max Tangental Velocity: "); Serial.println(max_tan_vel);
   Serial.println();
 
   // Calculate if the shot is possible
   bool is_possible = get_drag_path_info(max_tan_vel, angles.theta * PI / 180, TIME_DIFF_ANGLE) >= 0;
-  if (!is_possible) { // End if shot is impossible
-    Serial.println("Shot is impossible");
-    Serial.println("Ending Execution");
+  if (!is_possible || angles.theta < theta_extrema.min_theta || angles.theta > theta_extrema.max_theta) { // End if shot is impossible
+    if (!is_possible) {
+      Serial.println("Shot is impossible based on tangental velocity");
+    }
+
+    if (angles.theta < theta_extrema.min_theta) {
+      Serial.print(angles.theta); Serial.print(" degrees is less than the min theta of "); Serial.print(theta_extrema.min_theta); Serial.println(" degrees");
+    }
     
+    if (angles.theta > theta_extrema.max_theta) {
+      Serial.print(angles.theta); Serial.print(" degrees is greater than the max theta of "); Serial.print(theta_extrema.max_theta); Serial.println(" degrees");
+    }
+
+    Serial.println("Execution Terminated");
     return;
   }
 
   Serial.println("Shot is possible");
   Serial.println("Continuing Execution...");
   Serial.println();
-
-  // Move system to calculated angles
-  // move_servo(theta_servo, angles.theta);
-  // move_servo(phi_servo, angles.phi);
 
   // Calculate needed velocity
   float vi = get_init_velocity();
@@ -132,38 +168,60 @@ void setup () {
   // Calculate needed RPM
   float needed_rpm = calc_needed_rpm(vi);
   Serial.print("Needed RPM: "); Serial.println(needed_rpm);
+  Serial.println();
 
-  // Make sure step is not too small
-  int initial_step_check = init_step(needed_rpm);
-  if (initial_step_check < 40) {
-    Serial.println("Initial step is too small");
-    Serial.print(initial_step_check); Serial.println(" is not greater than or equal to 40");
-    Serial.println();
+  // Set Clock based on needed_rpm
+  bool is_overclk;
+  float avg_step;
+  int measurement_count;
+  if (needed_rpm >= 3400) {
+    is_overclk = true;
+    avg_step = 10;
+    measurement_count = 27;
 
-    Serial.println("Shot is impossible");
+    // Set 1024 step
+    TCCR1A = 0;
+    TCCR1B = 0;
+    TCNT1  = 0;
+
+    TCCR1A |= (1 << WGM11);
+    TCCR1B |= (1 << WGM13);
+    ICR1 = 1024;
+
+    TCCR1B |= (1 << CS10);
+    TCCR1A |= (1 << COM1A1) | (1 << COM1B1);
+  } else if (needed_rpm >= 2700) {
+    is_overclk = false;
+    avg_step = 156;
+    measurement_count = 2;
+  } else {
+    Serial.println("Initial RPM  is too small");
+    Serial.print(needed_rpm); Serial.println(" RPM is not greater than or equal to 2700 RPM");
     Serial.println("Ending Execution");
-
     return;
   }
-
+  
   // Set RPM
-  set_rpm(needed_rpm);
+  set_rpm(needed_rpm, is_overclk, avg_step, measurement_count);
   Serial.print("Set Left RPM: "); Serial.println(curr_rpm.left);
   Serial.print("Set Right RPM: "); Serial.println(curr_rpm.right);
-  Serial.println();
+
+  // Move system to calculated angles
+  move_servo(THETA_SERVO, angles.theta*VERTICAL_TILT_GEAR_RATIO);
+  move_servo(PHI_SERVO, angles.phi);
 
   // Launch
-  // launch_ball()
-  Serial.println("Ready to launch!");
-  Serial.println();
+  Serial.println("Launching..."); Serial.println();
+  launch_ball(LAUNCH_SERVO);
+  Serial.println("Launching Complete"); Serial.println();
 
-  // Turn off motors
-  analogWrite(DC_CONTROL_PIN_LEFT, 0);
-  analogWrite(DC_CONTROL_PIN_RIGHT, 0);
-  Serial.println("Motors are turned off"); Serial.println();
+  // Reset servos
+  move_servo(THETA_SERVO, 0);
+  move_servo(PHI_SERVO, 0);
 
+  // Calculate and display elapsed time
   unsigned long end_time = millis();
-  unsigned long total_time = (end_time - start_time) / 1000; 
+  unsigned long total_time = (end_time - start_time) / 1000.0; 
 
   Serial.print("Program completed successfully in "); Serial.print(total_time); Serial.println(" seconds");
 }

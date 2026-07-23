@@ -21,7 +21,5 @@ float calc_curr_rpm (int hall_pin) {
 
   // Calculate rpm
   float rpm = (count / (2 * TIME_DIFF_HALL)) * 1000 * 60; // 1000 * 60 comes from 1000ms in 1s and 60s in 1m
-
-  Serial.print("RPM: "); Serial.println(rpm);
   return rpm;
 }
