@@ -64,6 +64,6 @@ int init_step(float needed_rpm, bool is_overclk, int measurement_count) {
 }
 
 void set_correct_position() {
-  pos.delta_x = pos.delta_x + HORI_DIFF_SHOT_DIST + (VERT_GEAR_SHOT_DIST * sin(angles.theta)); 
-  pos.delta_y = pos.delta_y + VERT_DIFF_SHOT_DIST - (VERT_GEAR_SHOT_DIST * cos(angles.theta)); 
+  pos.delta_x = pos.delta_x + BASE_FRONT_TO_LAUNCH_POINT + ((GEAR_TO_BARREL + BALL_RADIUS) * sin(angles.theta))
+  pos.delta_y = pos.delta_y + GROUND_TO_TARGET - GROUND_TO_GEAR - ((GEAR_TO_BARREL + BALL_RADIUS) * cos(angles.theta));
 }

@@ -3,12 +3,18 @@
 // Global structs and variables
 // Custom Parameters
 const float X_DIST = 5.1816; // meters; Distance from center of target to base edge of system
-const float Y_DIST = 0.1143; // meters; Distance from center of target to base edge of system
+const float Y_DIST = 0.0; // meters; Distance from center of target to base edge of system
 const float Z_DIST = 0.0; // meters; Distance from center of target to base edge of system
 const float THETA = 20; // degrees; Desired tilt angle
 
 const float MIN_THETA = 0; // degrees; Min tilt angle
 const float MAX_THETA = 0; // degrees; Max tilt angle
+
+// Constant Measurable Parameters
+const float GROUND_TO_GEAR = 0.0825;
+const float GEAR_TO_BARREL = 0.1675;
+const float GROUND_TO_TARGET = 0.20;
+const float BASE_FRONT_TO_LAUNCH_POINT = 0.0675;
 
 // Pins
 const int HALL_PIN_LEFT = 2;
@@ -76,9 +82,6 @@ const float SUPP_VOLT = 9.6;
 const float MAX_VOLT = 24.0;
 const float FLYWHEEL_R = 0.036;
 const float AVERAGE_STEP_CHANGE = 10.0;
-const float HORI_DIFF_SHOT_DIST = 0.0;
-const float VERT_DIFF_SHOT_DIST = 0.0;
-const float VERT_GEAR_SHOT_DIST = 0.0;
 
 // Calculations for global variables
 const float AREA = PI * BALL_RADIUS*BALL_RADIUS;

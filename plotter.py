@@ -2,16 +2,23 @@
 import matplotlib.pyplot as plt
 
 # Variables
-FINAL_X = 5.1816 # Meters
-FINAL_Y = 0.0254 # Meters
-ANGLE = math.radians(50) # Converts angle to radians
+FINAL_X = 6.052 # Meters
+FINAL_Y = 0.0 # Meters
+ANGLE = math.radians(20) # Converts angle to radians
+
+# Measurable variables
+GROUND_TO_GEAR = 0.0825 # Meters
+GEAR_TO_BARREL = 0.1675 # Meters
+GROUND_TO_TARGET = 0.20 # Meters
+BASE_FRONT_TO_LAUNCH_POINT = 0.0675 # Meters
 
 # Constants
 MASS = 0.0027 # Kilograms
 BALL_RADIUS = 0.02 # Meters
-AIR_DENSITY = 1.225 # kg/m^3
+WHEEL_RADIUS = 0.036 # Meters
+AIR_DENSITY = 1.1762 # kg/m^3
 DRAG_COEF = 0.50
-GRAVITY = 9.81 # m/s^2
+GRAVITY = 9.8054 # m/s^2
 TIME_DIFF = 0.005 # Difference in points
 DELTA_GOAL = 0.01
 DIFF_FACTOR = 0.75
@@ -106,10 +113,29 @@ def update_shot(vel, dist):
     return vel  
 
 
+def set_correct_position(pos, angles):
+    """Adjust the shot launch position based on the provided launch angle."""
+    theta = getattr(angles, "theta", None)
+    if theta is None:
+        theta = angles["theta"]
+
+    if hasattr(pos, "delta_x") and hasattr(pos, "delta_y"):
+        pos.delta_x += BASE_FRONT_TO_LAUNCH_POINT + ((GEAR_TO_BARREL + BALL_RADIUS) * math.sin(theta))
+        pos.delta_y += GROUND_TO_TARGET - GROUND_TO_GEAR - ((GEAR_TO_BARREL + BALL_RADIUS) * math.cos(theta))
+    else:
+        pos["delta_x"] += BASE_FRONT_TO_LAUNCH_POINT + ((GEAR_TO_BARREL + BALL_RADIUS) * math.sin(theta))
+        pos["delta_y"] += GROUND_TO_TARGET - GROUND_TO_GEAR - ((GEAR_TO_BARREL + BALL_RADIUS) * math.cos(theta))
+
+
 # Use functions
 def main():  
     # Initialize graph first
     plt.figure(figsize=(10, 6))
+
+    # Set launch position using the current shot angle
+    pos = {"delta_x": 0.0, "delta_y": 0.0}
+    angles = {"theta": ANGLE}
+    set_correct_position(pos, angles)
 
     # Plot the ideal scenario path
     get_reg_path_info(init_vel, True, "lime", "No drag")
@@ -127,7 +153,20 @@ def main():
 
     # Plot the air resistance path
     get_drag_path_info(vel, True, "blue", "Quadratic drag")
+
+    # Print the number of iterations
+    print("Iterations: " + str(i))
+    print()
+
+    # Print final distances from the goal
+    print("X Distance: " + str(pos["delta_x"] + FINAL_X))
+    print("Y Distance: " + str(pos["delta_y"] + FINAL_Y))
+    print("Theta: " + str(math.degrees(angles["theta"])))
+    print()
+
+    # Print launch info
     print("Launch Velocity: " + str(vel))
+    print("Launch RPM: " + str(vel/WHEEL_RADIUS * 30 / math.pi))
 
     # Plot the goal
     plt.scatter(FINAL_X, FINAL_Y, color="red", label="Target")
@@ -142,9 +181,6 @@ def main():
     plt.legend(fontsize="small", loc="upper left", bbox_to_anchor=(1, 1))
     plt.tight_layout()
     plt.show()
-
-    # RPM
-    print("RPM: " + str(vel/0.035 * 30 / (math.pi)))
 
 
 main()
