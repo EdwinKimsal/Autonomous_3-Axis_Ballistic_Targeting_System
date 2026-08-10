@@ -2,7 +2,7 @@
 import matplotlib.pyplot as plt
 
 # Variables
-FINAL_X = 6.052 # Meters
+FINAL_X = 6.0452 # Meters
 FINAL_Y = 0.0 # Meters
 ANGLE = math.radians(20) # Converts angle to radians
 

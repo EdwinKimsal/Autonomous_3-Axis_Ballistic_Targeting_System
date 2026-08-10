@@ -1,10 +1,10 @@
-void set_rpm(float needed_rpm, bool is_overclk, float avg_step_change, int measurement_count){
+void set_rpm(float needed_rpm){
   float curr_rpm_diff_left;
   float curr_rpm_diff_right;
 
   // Calculate the initial step
-  int curr_step_left = init_step(needed_rpm, is_overclk, measurement_count);
-  int curr_step_right = init_step(needed_rpm, is_overclk, measurement_count);
+  int curr_step_left = init_step(needed_rpm);
+  int curr_step_right = init_step(needed_rpm);
 
   while (true) {
     // Set new step
@@ -26,18 +26,18 @@ void set_rpm(float needed_rpm, bool is_overclk, float avg_step_change, int measu
     // Left
     if (fabs(curr_rpm_diff_left) > RPM_DIFF) {
       if (curr_rpm_diff_left < 0) {
-        curr_step_left = curr_step_left + max(1, (int)floor(fabs(curr_rpm_diff_left) / avg_step_change));
+        curr_step_left = curr_step_left + max(1, (int)floor(fabs(curr_rpm_diff_left) / AVERAGE_STEP_CHANGE));
       } else {
-        curr_step_left = curr_step_left - max(1, (int)floor(fabs(curr_rpm_diff_left) / avg_step_change));
+        curr_step_left = curr_step_left - max(1, (int)floor(fabs(curr_rpm_diff_left) / AVERAGE_STEP_CHANGE));
       }
     }
 
     // Right
     if (fabs(curr_rpm_diff_right) > RPM_DIFF) {
       if (curr_rpm_diff_right < 0) {
-        curr_step_right = curr_step_right + max(1, (int)floor(fabs(curr_rpm_diff_right) / avg_step_change));
+        curr_step_right = curr_step_right + max(1, (int)floor(fabs(curr_rpm_diff_right) / AVERAGE_STEP_CHANGE));
       } else {
-        curr_step_right = curr_step_right - max(1, (int)floor(fabs(curr_rpm_diff_right) / avg_step_change));
+        curr_step_right = curr_step_right - max(1, (int)floor(fabs(curr_rpm_diff_right) / AVERAGE_STEP_CHANGE));
       }
     }
 

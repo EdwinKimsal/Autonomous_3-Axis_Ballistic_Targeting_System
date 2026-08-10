@@ -21,40 +21,21 @@ float calc_needed_rpm(float vi) {
 
 
 // Find and return the initial step value
-int init_step(float needed_rpm, bool is_overclk, int measurement_count) {
-  const int rpm_values[measurement_count];
-  const int steps[measurement_count];
+int init_step(float needed_rpm) {
+  const int rpm_values[] = {
+    3270, 3390, 3780, 4050, 4380, 4620, 4800, 4950, 5070,
+    5310, 5460, 5610, 5880, 5910, 6120, 6180, 6270, 6420,
+    6510, 6630, 6750, 6870, 6930, 7110, 7260, 7590, 8430
+  };
 
-  if (is_overclk == true) {
-    const int temp_rpm_values[measurement_count] = {
-      3270, 3390, 3780, 4050, 4380, 4620, 4800, 4950, 5070,
-      5310, 5460, 5610, 5880, 5910, 6120, 6180, 6270, 6420,
-      6510, 6630, 6750, 6870, 6930, 7110, 7260, 7590, 8430
-    };
-
-     const int temp_steps[measurement_count] = {
-      500, 520, 540, 560, 580, 600, 620, 640, 660,
-      680, 700, 720, 740, 760, 780, 800, 820, 840,
-      860, 880, 900, 920, 940, 960, 980, 1000, 1020
-    };
-
-    memcpy(rpm_values, temp_rpm_values, measurement_count);
-    memcpy(steps, temp_steps, measurement_count);
-  } else {
-    const int temp_rpm_values[measurement_count] = {
-      2790, 3570
-    };
-
-     const int temp_steps[measurement_count] = {
-      40, 45
-    };
-
-    memcpy(rpm_values, temp_rpm_values, measurement_count);
-    memcpy(steps, temp_steps, measurement_count);
-  }
+    const int steps[] = {
+    500, 520, 540, 560, 580, 600, 620, 640, 660,
+    680, 700, 720, 740, 760, 780, 800, 820, 840,
+    860, 880, 900, 920, 940, 960, 980, 1000, 1020
+  };
 
   int i_lowest_diff = 0;
-  for (int i=1; i<measurement_count; i++) {
+  for (int i=1; i<(sizeof(rpm_values) / sizeof(rpm_values[0])); i++) {
     if (fabs(needed_rpm-rpm_values[i]) < fabs(needed_rpm-rpm_values[i_lowest_diff])) {
       i_lowest_diff = i;
     }
