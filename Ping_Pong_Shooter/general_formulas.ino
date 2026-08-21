@@ -10,6 +10,11 @@ void calc_pos_xz() {
   pos.delta_xz = sqrt(pow(pos.delta_x, 2) + pow(pos.delta_z, 2));
 }
 
+// Calculates and stores positions
+void set_correct_position() {
+  pos.delta_xz = pos.delta_xz + BASE_FRONT_TO_LAUNCH_POINT + ((GEAR_TO_BARREL + BALL_RADIUS) * sin(angles.theta));
+  pos.delta_y = pos.delta_y + GROUND_TO_TARGET - GROUND_TO_GEAR - ((GEAR_TO_BARREL + BALL_RADIUS) * cos(angles.theta));
+}
 
 // Returns the RPM needed to shoot ball
 float calc_needed_rpm(float vi) {
@@ -42,9 +47,4 @@ int init_step(float needed_rpm) {
   }
 
   return steps[i_lowest_diff];
-}
-
-void set_correct_position() {
-  pos.delta_x = pos.delta_x + BASE_FRONT_TO_LAUNCH_POINT + ((GEAR_TO_BARREL + BALL_RADIUS) * sin(angles.theta));
-  pos.delta_y = pos.delta_y + GROUND_TO_TARGET - GROUND_TO_GEAR - ((GEAR_TO_BARREL + BALL_RADIUS) * cos(angles.theta));
 }

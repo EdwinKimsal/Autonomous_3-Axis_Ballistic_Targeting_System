@@ -13,15 +13,15 @@ const float GEAR_TO_BARREL = 0.1675;
 const float GROUND_TO_TARGET = 0.20;
 const float BASE_FRONT_TO_LAUNCH_POINT = 0.0675;
 
-// Constant Max Parameters
-const int SYSTEM_MIN_THETA = 5;
-const int SYSTEM_MAX_THETA = 40;
-const int SYSTEM_MAX_PHI = 90;
-
 // Constant Homes Values
-const float PHI_HOME = 85.0;
-const float THETA_HOME = 0.0;
+const float PHI_HOME = 84.0;
+const float THETA_HOME = 20.0;
 const float LAUNCH_HOME = 0.0;
+
+// Constant Max Parameters
+const int SYSTEM_MIN_THETA = 10;
+const int SYSTEM_MAX_THETA = 40;
+const int SYSTEM_MAX_PHI = PHI_HOME;
 
 // Pins
 const int HALL_PIN_LEFT = 2;
@@ -41,7 +41,7 @@ struct Pos {
   float delta_z;
   float delta_xz;
 };
-Pos pos = {X_DIST, Y_DIST, 0.0, 0.0};
+Pos pos = {X_DIST, Y_DIST, Z_DIST, 0.0};
 
 struct Angles {
   float theta;
@@ -56,22 +56,24 @@ struct Curr_RPM {
 Curr_RPM curr_rpm;
 
 // Ints
-const int TOTAL_STEPS = 256;  // Define 0-255 steps per revolution
+const int TOTAL_STEPS = 1025;  // Define 0-255 steps per revolution
 const int FACTORY_MAX_RPM = 20000;
 const int NUM_MAGNETS_PER_WHEEL = 2;
 const int MAX_ITER = 1000;
 const int RPM_DIFF = 150;
 const int STABLE_RPM_DIFF = 20;
+const int WAIT_TIME = 500; // ms of wait time between motor actions
+const int LAUNCH_DRIVE_ANGLE = 70; // angle for servo needed to launch ping pong ball
 
 // Floats
 const float MASS = 0.0027; // Kilograms
 const float BALL_RADIUS = 0.02; // Meters
-const float AIR_DENSITY = 1.1762; // kg/m^3
-const float DRAG_COEF = 0.49;
-const float GRAVITY = 9.8054; // m/s^2
+const float AIR_DENSITY = 1.20; // kg/m^3
+const float DRAG_COEF = 0.48;
+const float GRAVITY = 9.801; // m/s^2
 const float VERTICAL_TILT_GEAR_RATIO = 2.1875;
 const float TIME_DIFF_HALL = 150; // Miliseconds for Hall Sensor readings
-const float MS_PER_DEGREE = 20; // Difference in physical degree tilt
+const float MS_PER_DEGREE = 50; // Difference in physical degree tilt
 const float TIME_DIFF = 0.005; // Difference in points for main calls
 const float TIME_DIFF_ANGLE = 0.100; // Difference in points for angle calls
 const float DELTA_GOAL = 0.01;
@@ -79,7 +81,7 @@ const float DIFF_FACTOR = 0.75;
 const float SUPP_VOLT = 9.6;
 const float MAX_VOLT = 24.0;
 const float FLYWHEEL_R = 0.036;
-const float AVERAGE_STEP_CHANGE = 10.0;
+const float AVERAGE_STEP_CHANGE = 100.0;
 
 // Calculations for global variables
 const float AREA = PI * BALL_RADIUS*BALL_RADIUS;
@@ -120,25 +122,21 @@ void setup () {
   pinMode(DC_CONTROL_PIN_LEFT, OUTPUT);
   pinMode(DC_CONTROL_PIN_RIGHT, OUTPUT);
 
+  // Set and show angles
+  angles.phi = PHI_HOME - (atan2(pos.delta_z,  pos.delta_x)*180/PI);
+
+  Serial.print("Theta: "); Serial.println(angles.theta);
+  Serial.print("Phi: "); Serial.println(angles.phi);
+  Serial.println();
+
   // Calculate, set, and show correct positions
-  set_correct_position();
   calc_pos_xz();
+  set_correct_position();
 
   Serial.print("Pos X: "); Serial.println(pos.delta_x);
   Serial.print("Pos Y: "); Serial.println(pos.delta_y);
   Serial.print("Pos Z: "); Serial.println(pos.delta_z);
   Serial.print("Pos XZ: "); Serial.println(pos.delta_xz);
-  Serial.println();
-
-  // Set and show angles
-  if (pos.delta_x == 0) {
-    angles.phi = 90;
-  } else {
-    angles.phi = atan(pos.delta_z / pos.delta_x) + PHI_HOME;
-  }
-
-  Serial.print("Theta: "); Serial.println(angles.theta);
-  Serial.print("Phi: "); Serial.println(angles.phi);
   Serial.println();
 
   // Calculate, set, and show max tangental velocity
@@ -148,21 +146,21 @@ void setup () {
 
   // Calculate if the shot is possible
   bool is_possible = get_drag_path_info(max_tan_vel, angles.theta * PI / 180, TIME_DIFF_ANGLE) >= 0;
-  if (!is_possible || angles.theta < SYSTEM_MIN_THETA || angles.theta > SYSTEM_MAX_THETA || fabs(angles.phi) > SYSTEM_MAX_PHI) { // End if shot is impossible
+  if (!is_possible || angles.theta+(THETA_HOME/VERTICAL_TILT_GEAR_RATIO) < SYSTEM_MIN_THETA || angles.theta+(THETA_HOME/VERTICAL_TILT_GEAR_RATIO) > SYSTEM_MAX_THETA || fabs(angles.phi)-PHI_HOME > SYSTEM_MAX_PHI) { // End if shot is impossible
     if (!is_possible) {
       Serial.println("Shot is impossible based on tangental velocity");
     }
 
-    if (angles.theta < SYSTEM_MIN_THETA) {
-      Serial.print(angles.theta); Serial.print(" degrees is less than the min theta of "); Serial.print(SYSTEM_MIN_THETA); Serial.println(" degrees");
+    if (angles.theta+(THETA_HOME/VERTICAL_TILT_GEAR_RATIO) < SYSTEM_MIN_THETA) {
+      Serial.print(angles.theta+(THETA_HOME/VERTICAL_TILT_GEAR_RATIO)); Serial.print(" degrees is less than the min theta of "); Serial.print(SYSTEM_MIN_THETA); Serial.println(" degrees");
     }
     
-    if (angles.theta > SYSTEM_MAX_THETA) {
-      Serial.print(angles.theta); Serial.print(" degrees is greater than the max theta of "); Serial.print(SYSTEM_MAX_THETA); Serial.println(" degrees");
+    if (angles.theta+(THETA_HOME/VERTICAL_TILT_GEAR_RATIO) > SYSTEM_MAX_THETA) {
+      Serial.print(angles.theta+(THETA_HOME/VERTICAL_TILT_GEAR_RATIO)); Serial.print(" degrees is greater than the max theta of "); Serial.print(SYSTEM_MAX_THETA); Serial.println(" degrees");
     }
 
-    if (fabs(angles.phi) > SYSTEM_MAX_PHI) {
-      Serial.print(fabs(angles.phi)); Serial.print(" degrees is greater than the max phi of "); Serial.print(SYSTEM_MAX_PHI); Serial.println(" degrees");
+    if (fabs(angles.phi)-PHI_HOME > SYSTEM_MAX_PHI) {
+      Serial.print(fabs(fabs(angles.phi)-PHI_HOME)); Serial.print(" degrees is greater than the max phi of "); Serial.print(SYSTEM_MAX_PHI); Serial.println(" degrees");
     }
 
     Serial.println("Execution Terminated");
@@ -191,40 +189,41 @@ void setup () {
     return;
   }
 
-  // Attach servos
-  THETA_SERVO.attach(THETA_SERVO_PIN, 500, 2500);
-  PHI_SERVO.attach(PHI_SERVO_PIN, 500, 2500);
-  LAUNCH_SERVO.attach(LAUNCH_SERVO_PIN, 500, 2500);
-
-  // Default servo positions
-  THETA_SERVO.writeAngle(THETA_HOME);
-  PHI_SERVO.writeAngle(PHI_HOME);
-  LAUNCH_SERVO.writeAngle(LAUNCH_HOME);
-
   // Show angles
   Serial.print("Theta: "); Serial.println(angles.theta);
   Serial.print("Phi: "); Serial.println(angles.phi);
 
-  // Move system to calculated angles
-  move_servo(THETA_SERVO, angles.theta*VERTICAL_TILT_GEAR_RATIO);
-  move_servo(PHI_SERVO, angles.phi);
+  // Attach the servos
+  THETA_SERVO.attach(THETA_SERVO_PIN, 500, 2500);
+  PHI_SERVO.attach(PHI_SERVO_PIN, 500, 2500);
+  LAUNCH_SERVO.attach(LAUNCH_SERVO_PIN, 500, 2500);
 
-  // Delay (TEMPORARLY)
-  delay(3000);
-  
+  // Establish homes
+  THETA_SERVO.writeAngle(THETA_HOME);
+  PHI_SERVO.writeAngle(PHI_HOME);
+  LAUNCH_SERVO.writeAngle(LAUNCH_HOME);
 
-  move_servo(PHI_SERVO, PHI_HOME);
-  move_servo(THETA_SERVO, THETA_HOME);
+  // Set theta angle to min (prevent misfire)
+  move_servo(THETA_SERVO, (SYSTEM_MIN_THETA*VERTICAL_TILT_GEAR_RATIO)+THETA_HOME); delay(WAIT_TIME);
 
   // Set RPM
   set_rpm(needed_rpm);
   Serial.print("Set Left RPM: "); Serial.println(curr_rpm.left);
   Serial.print("Set Right RPM: "); Serial.println(curr_rpm.right);
+  delay(WAIT_TIME);
 
+  // Move system to calculated angles
+  move_servo(PHI_SERVO, angles.phi); delay(WAIT_TIME);
+  move_servo(THETA_SERVO, ((angles.theta)*VERTICAL_TILT_GEAR_RATIO)+THETA_HOME); delay(WAIT_TIME);
+  
   // Launch
   Serial.println("Launching..."); Serial.println();
-  delay(3000); // launch here
+  move_servo(LAUNCH_SERVO, LAUNCH_DRIVE_ANGLE); delay(WAIT_TIME);
   Serial.println("Launching Complete"); Serial.println();
+  
+  // Reset motors
+  analogWrite(DC_CONTROL_PIN_LEFT, 0);
+  analogWrite(DC_CONTROL_PIN_RIGHT, 0);
 
   // Reset servos
   move_servo(THETA_SERVO, THETA_HOME);

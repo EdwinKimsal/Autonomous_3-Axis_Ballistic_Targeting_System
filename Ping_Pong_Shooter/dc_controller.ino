@@ -14,32 +14,46 @@ void set_rpm(float needed_rpm){
     curr_rpm.left = step_rpm(curr_step_left, HALL_PIN_LEFT);
     curr_rpm.right = step_rpm(curr_step_right, HALL_PIN_RIGHT);
 
+    Serial.print("Left: "); Serial.print(curr_rpm.left); Serial.print(", "); Serial.println(curr_step_left);
+    Serial.print("Right: "); Serial.print(curr_rpm.right); Serial.print(", "); Serial.println(curr_step_right); Serial.println();
+
     // Get RPM differnce
     curr_rpm_diff_left = curr_rpm.left - needed_rpm;
     curr_rpm_diff_right = curr_rpm.right - needed_rpm;
 
     // Correct speed
-    if (fabs(curr_rpm_diff_left) <= RPM_DIFF && fabs(curr_rpm_diff_right) <= RPM_DIFF) {
+    if (fabs(curr_rpm_diff_left) <= RPM_DIFF && fabs(curr_rpm_diff_right) <= RPM_DIFF && curr_rpm.left >= needed_rpm && curr_rpm.right >= needed_rpm) {
       break;
     }
 
-    // Left
-    if (fabs(curr_rpm_diff_left) > RPM_DIFF) {
-      if (curr_rpm_diff_left < 0) {
-        curr_step_left = curr_step_left + max(1, (int)floor(fabs(curr_rpm_diff_left) / AVERAGE_STEP_CHANGE));
-      } else {
-        curr_step_left = curr_step_left - max(1, (int)floor(fabs(curr_rpm_diff_left) / AVERAGE_STEP_CHANGE));
-      }
-    }
+  // Calculate proportional step changes scaled by error magnitude
+  int delta_left = (int)(fabs(curr_rpm_diff_left) / AVERAGE_STEP_CHANGE);
+  int delta_right = (int)(fabs(curr_rpm_diff_right) / AVERAGE_STEP_CHANGE);
 
-    // Right
-    if (fabs(curr_rpm_diff_right) > RPM_DIFF) {
-      if (curr_rpm_diff_right < 0) {
-        curr_step_right = curr_step_right + max(1, (int)floor(fabs(curr_rpm_diff_right) / AVERAGE_STEP_CHANGE));
+  // Enforce minimum of 1 step and maximum cap of 5 steps
+  if (delta_left < 1) delta_left = 1;
+  if (delta_left > 10) delta_left = 10;
+
+  if (delta_right < 1) delta_right = 1;
+  if (delta_right > 10) delta_right = 10;
+
+  // Left
+  if (fabs(curr_rpm_diff_left) > RPM_DIFF) {
+      if (curr_rpm_diff_left < 0) {
+          curr_step_left += delta_left;
       } else {
-        curr_step_right = curr_step_right - max(1, (int)floor(fabs(curr_rpm_diff_right) / AVERAGE_STEP_CHANGE));
+          curr_step_left -= delta_left;
       }
-    }
+  }
+
+  // Right
+  if (fabs(curr_rpm_diff_right) > RPM_DIFF) {
+      if (curr_rpm_diff_right < 0) {
+          curr_step_right += delta_right;
+      } else {
+          curr_step_right -= delta_right;
+      }
+  }
 
     // Constrain steps
     curr_step_left = constrain(curr_step_left, 0, TOTAL_STEPS - 1);
